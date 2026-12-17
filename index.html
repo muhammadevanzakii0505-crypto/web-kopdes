@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kopdes Merah Putih (Demo)</title>
+<style>
+:root{--m:#C8102E;--t:#1F2937;--l:#F7F7F8}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;background:var(--l);color:var(--t)}
+header{background:var(--m);color:#fff;padding:14px 20px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+nav{background:#fff;padding:8px 20px;display:flex;gap:8px;overflow-x:auto;border-bottom:1px solid #ddd}
+main{max-width:960px;margin:auto;padding:20px}
+.card{background:#fff;border-radius:12px;padding:18px;margin-bottom:16px;overflow-x:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.grid b{display:block;font-size:22px;color:var(--m)}
+button{background:var(--m);color:#fff;border:1px solid var(--m);border-radius:8px;padding:8px 14px;cursor:pointer;font:inherit}
+nav button{background:#fff;color:var(--m)}
+nav button.on{background:var(--m);color:#fff}
+input,select{font:inherit;padding:8px;border:1px solid #ccc;border-radius:8px;max-width:100%}
+form{display:flex;flex-wrap:wrap;gap:8px}
+table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:8px;border-bottom:1px solid #eee;white-space:nowrap}
+small{color:#6b7280}
+</style>
+</head>
+<body>
+<header><strong>Kopdes Merah Putih</strong><span id="who">Versi demo</span></header>
+<nav id="nav"></nav>
+<main id="app"></main>
+<script>
+const awal={
+ anggota:[["A001","Arifin","Dusun Gubeng","081234567801"],["A002","Reihan","Dusun Surabaya","081234567802"]],
+ simpanan:[["S001","A001","Pokok",100000],["S001","A001","Wajib",50000],["S002","A002","Pokok",100000],["S002","A002","Wajib",50000],["S002","A002","Sukarela",200000],["S003","A001","Wajib",50000]],
+ pinjaman:[{no:"P001",id:"A001",jml:5e6,tenor:5,ke:2,st:"Aktif"},{no:"P002",id:"A002",jml:3e6,tenor:3,ke:2,st:"Aktif"},{no:"P003",id:"A001",jml:2e6,tenor:2,ke:1,st:"Aktif"}],
+ barang:[["B01","Beras 5 Kg",65000,50],["B02","Minyak Goreng 1 L",18000,40],["B03","Gula Pasir 1 Kg",17000,60]],
+ jual:[["T001","A001","Beras 5 Kg",2,130000],["T001","A001","Minyak Goreng 1 L",3,54000],["T002","A002","Beras 5 Kg",1,65000],["T002","A002","Gula Pasir 1 Kg",4,68000],["T003","A001","Gula Pasir 1 Kg",2,34000]]
+};
+let db=structuredClone(awal),user=null,hal="Dashboard";
+try{db=JSON.parse(localStorage.kopdes)||db}catch(e){}
+const simpan=()=>{try{localStorage.kopdes=JSON.stringify(db)}catch(e){}};
+const $=s=>document.querySelector(s);
+const e=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const rp=n=>"Rp"+Math.round(n).toLocaleString("id-ID");
+const nama=id=>(db.anggota.find(a=>a[0]===id)||[,id])[1];
+const admin=()=>user==="G01";
+const milik=(list,f)=>admin()?list:list.filter(x=>f(x)===user);
+const tabel=(h,r)=>`<div class="card"><table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${r.map(b=>`<tr>${b.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")||"<tr><td>Belum ada data.</td></tr>"}</table></div>`;
+const pilihAnggota=()=>admin()?`<select name="id">${db.anggota.map(a=>`<option value="${a[0]}">${e(a[1])}</option>`).join("")}</select>`:`<input type="hidden" name="id" value="${user}">`;
+const form=(aksi,isi,label)=>`<div class="card"><form data-aksi="${aksi}">${isi}<button>${label}</button></form></div>`;
+const angka=(n,p)=>`<input name="${n}" type="number" min="1" step="1" placeholder="${p}" required>`;
+const teks=(n,p)=>`<input name="${n}" placeholder="${p}" required>`;
+
+const view={
+ Dashboard(){
+  const s=milik(db.simpanan,x=>x[1]).reduce((t,x)=>t+x[3],0);
+  const p=milik(db.pinjaman,x=>x.id).filter(x=>x.st==="Aktif").reduce((t,x)=>t+x.jml-x.jml/x.tenor*x.ke,0);
+  const j=milik(db.jual,x=>x[1]).reduce((t,x)=>t+x[4],0);
+  const k=[[admin()?"Total anggota":"ID anggota",admin()?db.anggota.length:user],["Total simpanan",rp(s)],["Sisa pokok pinjaman",rp(p)],[admin()?"Penjualan sembako":"Total belanja",rp(j)]];
+  return `<div class="grid">${k.map(x=>`<div class="card">${x[0]}<b>${x[1]}</b></div>`).join("")}</div>`+(admin()?`<button data-reset>Kembalikan data awal</button>`:"");
+ },
+ Anggota:()=>form("anggota",teks("nama","Nama")+teks("dusun","Dusun")+teks("hp","No. HP"),"Tambah anggota")+tabel(["ID","Nama","Dusun","No. HP"],db.anggota.map(a=>a.map(e))),
+ Simpanan:()=>(admin()?form("simpanan",pilihAnggota()+`<select name="jenis"><option>Wajib</option><option>Pokok</option><option>Sukarela</option></select>`+angka("jml","Nominal"),"Catat setoran"):"")+tabel(["No.","Anggota","Jenis","Jumlah"],milik(db.simpanan,x=>x[1]).map(x=>[x[0],e(nama(x[1])),x[2],rp(x[3])])),
+ Pinjaman:()=>form("pinjaman",pilihAnggota()+angka("jml","Jumlah pinjaman")+angka("tenor","Tenor (bulan)"),"Ajukan pinjaman")+"<small>Bunga flat 1,5% per bulan.</small>"+tabel(["No.","Anggota","Pokok","Cicilan","Dibayar","Status",""],milik(db.pinjaman,x=>x.id).map(x=>[x.no,e(nama(x.id)),rp(x.jml),rp(x.jml/x.tenor+x.jml*.015),x.ke+"/"+x.tenor,x.st,!admin()?"":x.st==="Pending"?`<button data-st="Aktif" data-no="${x.no}">Setujui</button> <button data-st="Ditolak" data-no="${x.no}">Tolak</button>`:x.st==="Aktif"?`<button data-bayar="${x.no}">Bayar</button>`:""])),
+ Sembako:()=>form("belanja",pilihAnggota()+`<select name="kode">${db.barang.map(b=>`<option value="${b[0]}">${b[1]} (${rp(b[2])})</option>`).join("")}</select>`+angka("qty","Jumlah"),"Beli")+tabel(["Barang","Harga","Stok"],db.barang.map(b=>[b[1],rp(b[2]),b[3]]))+tabel(["No.","Anggota","Barang","Jumlah","Total"],milik(db.jual,x=>x[1]).map(x=>[x[0],e(nama(x[1])),x[2],x[3],rp(x[4])]))
+};
+const nomor=(p,list)=>p+String(Math.max(0,...list.map(x=>+String(x).slice(1)))+1).padStart(3,"0");
+
+function render(){
+ if(!user){
+  $("#nav").innerHTML="";$("#who").textContent="Versi demo";
+  $("#app").innerHTML=`<h2>Masuk</h2>`+form("login",teks("id","ID")+`<input name="pw" type="password" placeholder="Kata sandi" required>`,"Masuk")+`<p><small>Pengurus: G01 / pengurus123. Anggota: A001 / anggota123.<br>Ini simulasi: data hanya tersimpan di browser Anda.</small></p>`;
+  return;
+ }
+ const menu=admin()?Object.keys(view):["Dashboard","Simpanan","Pinjaman","Sembako"];
+ $("#who").innerHTML=(admin()?"Evan (Ketua)":e(nama(user)))+" <button data-keluar>Keluar</button>";
+ $("#nav").innerHTML=menu.map(m=>`<button data-hal="${m}" class="${m===hal?"on":""}">${m}</button>`).join("");
+ $("#app").innerHTML=`<h2>${hal}</h2>`+view[hal]();
+}
+
+document.addEventListener("submit",ev=>{
+ ev.preventDefault();
+ const a=ev.target.dataset.aksi,d=Object.fromEntries(new FormData(ev.target));
+ if(a==="login"){
+  if((d.id==="G01"&&d.pw==="pengurus123")||(d.id==="A001"&&d.pw==="anggota123")){user=d.id;hal="Dashboard"}
+  else return alert("ID atau kata sandi salah");
+ }
+ if(a==="anggota")db.anggota.push([nomor("A",db.anggota.map(x=>x[0])),d.nama,d.dusun,d.hp]);
+ if(a==="simpanan")db.simpanan.push([nomor("S",db.simpanan.map(x=>x[0])),d.id,d.jenis,+d.jml]);
+ if(a==="pinjaman")db.pinjaman.push({no:nomor("P",db.pinjaman.map(x=>x.no)),id:d.id,jml:+d.jml,tenor:+d.tenor,ke:0,st:"Pending"});
+ if(a==="belanja"){
+  const b=db.barang.find(x=>x[0]===d.kode),q=+d.qty;
+  if(q>b[3])return alert("Stok tidak cukup");
+  b[3]-=q;db.jual.push([nomor("T",db.jual.map(x=>x[0])),d.id,b[1],q,q*b[2]]);
+ }
+ simpan();render();
+});
+document.addEventListener("click",ev=>{
+ const d=ev.target.dataset,cari=no=>db.pinjaman.find(x=>x.no===no);
+ if(d.hal)hal=d.hal;
+ else if("keluar" in d)user=null;
+ else if("reset" in d)db=structuredClone(awal);
+ else if(d.st)cari(d.no).st=d.st;
+ else if(d.bayar){const p=cari(d.bayar);if(++p.ke>=p.tenor)p.st="Lunas"}
+ else return;
+ simpan();render();
+});
+render();
+</script>
+</body>
+</html>
